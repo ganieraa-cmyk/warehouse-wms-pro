@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WMS — Warehouse Stock Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0e14;--surface:#13151f;--surface2:#1a1d2b;--surface3:#212438;
+  --border:#252840;--border2:#2e3352;
+  --text:#e4e7f5;--text2:#7c82a0;--text3:#454960;
+  --green:#00e87a;--green-dim:#00a855;--green-bg:rgba(0,232,122,.07);
+  --blue:#4da6ff;--blue-dim:#2277d4;--blue-bg:rgba(77,166,255,.07);
+  --amber:#ffb020;--amber-dim:#c47a00;--amber-bg:rgba(255,176,32,.07);
+  --red:#ff4d4d;--red-dim:#b52020;--red-bg:rgba(255,77,77,.07);
+  --purple:#9d6eff;--purple-dim:#6635d4;--purple-bg:rgba(157,110,255,.07);
+  --cyan:#00d4e8;
+  --radius:8px;--radius-sm:5px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+input,button{font-family:inherit}
+
+/* ══ LOGIN ══ */
+.login-wrap{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:var(--bg);
+  background-image:radial-gradient(ellipse at 30% 20%,rgba(77,166,255,.06) 0%,transparent 60%),
+    radial-gradient(ellipse at 80% 80%,rgba(0,232,122,.05) 0%,transparent 60%);
+}
+.login-box{
+  width:360px;background:var(--surface);border:1px solid var(--border2);
+  border-radius:16px;padding:36px;
+}
+.login-logo{font-size:22px;font-weight:700;margin-bottom:4px;letter-spacing:-0.5px}
+.login-logo em{color:var(--green);font-style:normal}
+.login-sub{font-size:12px;color:var(--text3);margin-bottom:28px}
+.login-field{margin-bottom:14px}
+.login-label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.login-input{
+  width:100%;height:38px;background:var(--surface2);border:1px solid var(--border2);
+  border-radius:var(--radius-sm);padding:0 12px;font-size:13px;color:var(--text);outline:none;
+  transition:border-color .15s;
+}
+.login-input:focus{border-color:var(--green)}
+.login-btn{
+  width:100%;height:38px;background:var(--green);color:#000;
+  border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:700;
+  cursor:pointer;margin-top:6px;transition:background .15s;letter-spacing:.02em;
+}
+.login-btn:hover{background:#00ff88}
+.login-err{font-size:12px;color:var(--red);margin-top:8px;text-align:center;min-height:16px}
+.login-hint{font-size:11px;color:var(--text3);margin-top:14px;text-align:center}
+
+/* ══ MAIN APP ══ */
+.app{display:none;flex-direction:column;height:100vh}
+
+/* ── Header ── */
+.header{
+  display:flex;align-items:center;gap:12px;
+  padding:0 20px;height:52px;flex-shrink:0;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  position:relative;z-index:100;
+}
+.logo{font-size:15px;font-weight:700;letter-spacing:-.5px}
+.logo em{color:var(--green);font-style:normal}
+.hsep{width:1px;height:18px;background:var(--border2)}
+.hstat{display:flex;flex-direction:column;gap:1px}
+.hstat-l{font-size:9px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.07em}
+.hstat-v{font-size:12px;font-weight:600;font-family:'JetBrains Mono',monospace;color:var(--text)}
+.hright{margin-left:auto;display:flex;gap:7px;align-items:center}
+.hbtn{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:11px;font-weight:600;padding:5px 11px;
+  border-radius:var(--radius-sm);border:1px solid var(--border2);
+  background:var(--surface2);color:var(--text2);cursor:pointer;
+  transition:all .12s;letter-spacing:.02em;
+}
+.hbtn:hover{background:var(--surface3);color:var(--text)}
+.hbtn.accent{border-color:var(--green-dim);color:var(--green);background:var(--green-bg)}
+.hbtn.accent:hover{background:rgba(0,232,122,.14)}
+.hbtn svg{width:12px;height:12px}
+.nav-tabs{display:flex;gap:2px;background:var(--surface2);border-radius:6px;padding:2px}
+.ntab{
+  padding:4px 12px;font-size:11px;font-weight:600;border-radius:4px;
+  cursor:pointer;color:var(--text3);transition:all .12s;white-space:nowrap;
+}
+.ntab.active{background:var(--surface3);color:var(--text)}
+
+/* ══ BODY ══ */
+.body{display:flex;flex:1;overflow:hidden}
+
+/* ── Sidebar ── */
+.sidebar{
+  width:310px;flex-shrink:0;border-right:1px solid var(--border);
+  background:var(--surface);display:flex;flex-direction:column;overflow:hidden;
+}
+.sb-inner{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+
+/* ── Panels ── */
+.panel{display:none}
+.panel.active{display:flex;flex-direction:column;gap:10px}
+
+/* SKU search */
+.search-box{position:relative}
+.search-input{
+  width:100%;height:34px;background:var(--surface2);border:1px solid var(--border2);
+  border-radius:var(--radius-sm);padding:0 10px 0 32px;
+  font-size:12px;color:var(--text);outline:none;transition:border-color .15s;
+}
+.search-input:focus{border-color:var(--blue)}
+.search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--text3);pointer-events:none}
+.search-results{display:flex;flex-direction:column;gap:6px}
+.sku-result-card{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius);padding:10px 12px;cursor:pointer;
+  transition:border-color .12s;
+}
+.sku-result-card:hover,.sku-result-card.active{border-color:var(--blue-dim)}
+.sku-rc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sku-rc-name{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;color:var(--text)}
+.sku-rc-total{font-size:11px;font-weight:600;color:var(--green);font-family:'JetBrains Mono',monospace}
+.sku-rc-locs{display:flex;flex-wrap:wrap;gap:4px}
+.loc-pill{
+  font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;
+  font-family:'JetBrains Mono',monospace;
+  background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-dim);
+  cursor:pointer;transition:all .12s;
+}
+.loc-pill:hover,.loc-pill.fifo-first{background:rgba(0,232,122,.15);color:var(--green);border-color:var(--green-dim)}
+.fifo-badge{
+  font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;
+  background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-dim);
+  margin-left:4px;vertical-align:middle;
+}
+
+/* Detail panel */
+.det-empty{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:120px;gap:6px;color:var(--text3);font-size:11px;text-align:center;
+}
+.det-bin-name{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:500;color:var(--text)}
+.det-meta{font-size:11px;color:var(--text3);margin-bottom:4px}
+.s-head{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px}
+.row-list{display:flex;flex-direction:column;gap:3px}
+.rli{
+  display:flex;align-items:center;gap:7px;padding:6px 9px;
+  border-radius:5px;border:1px solid var(--border);
+  cursor:pointer;transition:all .12s;background:var(--surface2);
+}
+.rli:hover,.rli.sel{border-color:var(--green-dim);background:var(--green-bg)}
+.rli-num{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);min-width:22px}
+.rli-sku{font-size:11px;font-weight:500;flex:1;color:var(--text);font-family:'JetBrains Mono',monospace}
+.rli-qty{font-family:'JetBrains Mono',monospace;font-size:10px}
+.rli-fifo{font-size:9px;font-weight:700;color:var(--amber);background:var(--amber-bg);padding:1px 5px;border-radius:3px;border:1px solid var(--amber-dim)}
+
+.det-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:10px}
+.det-f{display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:4px}
+.det-f:last-child{margin-bottom:0}
+.det-fl{color:var(--text2)}
+.det-fv{font-family:'JetBrains Mono',monospace;font-weight:500;color:var(--text)}
+.fbar-bg{height:3px;background:var(--surface3);border-radius:2px;margin-top:7px;overflow:hidden}
+.fbar{height:3px;border-radius:2px;transition:width .3s}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.fl{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.07em}
+.fi{
+  height:28px;background:var(--surface3);border:1px solid var(--border2);
+  border-radius:var(--radius-sm);padding:0 8px;font-size:11px;color:var(--text);
+  outline:none;transition:border-color .15s;width:100%;
+  font-family:'JetBrains Mono',monospace;
+}
+.fi:focus{border-color:var(--green)}
+.fi::placeholder{color:var(--text3)}
+.fi-row{display:flex;gap:5px}
+.wb{
+  flex:1;height:28px;font-size:11px;font-weight:700;border-radius:var(--radius-sm);
+  cursor:pointer;border:1px solid;transition:all .12s;
+  display:inline-flex;align-items:center;justify-content:center;gap:3px;
+  font-family:'Space Grotesk',sans-serif;
+}
+.wb svg{width:10px;height:10px}
+.wb.put{background:var(--green-bg);color:var(--green);border-color:var(--green-dim)}
+.wb.put:hover{background:rgba(0,232,122,.16)}
+.wb.pick{background:var(--blue-bg);color:var(--blue);border-color:var(--blue-dim)}
+.wb.pick:hover{background:rgba(77,166,255,.16)}
+.wb.del{background:var(--red-bg);color:var(--red);border-color:var(--red-dim);flex:none;width:28px}
+.wb.del:hover{background:rgba(255,77,77,.18)}
+.wb.sm{height:24px;font-size:10px;padding:0 8px;flex:none}
+.add-row-btn{
+  width:100%;height:26px;font-size:10px;font-weight:600;
+  border:1px dashed var(--border2);border-radius:var(--radius-sm);
+  background:transparent;color:var(--text3);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  transition:all .12s;
+}
+.add-row-btn:hover{border-color:var(--green-dim);color:var(--green);background:var(--green-bg)}
+
+/* Log */
+.log-item{
+  padding:7px 10px;border-radius:5px;background:var(--surface2);
+  border:1px solid var(--border);border-left:2px solid;font-size:11px;
+}
+.log-item.put{border-left-color:var(--green)}
+.log-item.pick{border-left-color:var(--blue)}
+.log-t{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3)}
+.log-m{color:var(--text2);margin-top:1px}
+
+/* SKU inventory table */
+.sku-table{width:100%;border-collapse:collapse;font-size:11px}
+.sku-table th{
+  padding:6px 8px;text-align:left;font-size:9px;font-weight:700;
+  color:var(--text3);text-transform:uppercase;letter-spacing:.07em;
+  background:var(--surface2);border-bottom:1px solid var(--border);
+  position:sticky;top:0;
+}
+.sku-table td{padding:6px 8px;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace}
+.sku-table tr:hover td{background:var(--surface2)}
+.sku-table-wrap{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);overflow:auto;max-height:260px}
+
+/* ── Map Area ── */
+.map-area{
+  flex:1;overflow:auto;position:relative;
+  background:var(--bg);
+  background-image:radial-gradient(circle at 1px 1px,var(--border) 1px,transparent 0);
+  background-size:22px 22px;
+  padding:24px;
+}
+.map-canvas{
+  display:inline-flex;flex-direction:column;gap:0;
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:12px;padding:20px 24px;
+  transform-origin:top left;transition:transform .2s;
+}
+.map-title{
+  font-size:10px;font-weight:700;color:var(--text3);
+  text-transform:uppercase;letter-spacing:.1em;margin-bottom:14px;
+  display:flex;align-items:center;gap:8px;
+}
+.map-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+.aisle-strip{display:flex;align-items:center;gap:8px;height:28px;margin:4px 0;padding:0 2px}
+.aisle-lbl{
+  font-size:9px;font-weight:700;color:var(--text3);
+  text-transform:uppercase;letter-spacing:.09em;white-space:nowrap;
+  display:flex;align-items:center;gap:4px;
+  background:var(--surface2);border:1px solid var(--border);
+  padding:3px 8px;border-radius:4px;
+}
+.aisle-line{flex:1;border-top:1px dashed var(--border2)}
+
+.rack-row{display:flex;align-items:center;gap:2px;margin-bottom:2px}
+.rack-row-lbl{
+  font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;
+  color:var(--text2);
+  width:28px;height:84px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:5px;margin-right:4px;
+}
+
+/* ── Rack ── */
+.rack{
+  width:26px;height:84px;border-radius:3px;
+  border:1px solid var(--border);background:var(--surface2);
+  cursor:pointer;position:relative;overflow:hidden;
+  transition:border-color .12s,transform .1s;flex-shrink:0;
+  display:flex;flex-direction:column;justify-content:flex-end;
+}
+.rack:hover{border-color:var(--text2);transform:scaleY(1.04);z-index:2}
+.rack.sel{border-color:var(--green)!important;box-shadow:0 0 0 1px var(--green),0 0 8px rgba(0,232,122,.3)}
+.rack.hl-search{border-color:var(--cyan)!important;box-shadow:0 0 0 1px var(--cyan),0 0 10px rgba(0,212,232,.4);animation:pulse-hl .8s ease-in-out infinite alternate}
+.rack.hl-fifo{border-color:var(--amber)!important;box-shadow:0 0 0 1px var(--amber),0 0 10px rgba(255,176,32,.5);animation:pulse-fifo .6s ease-in-out infinite alternate}
+@keyframes pulse-hl{from{box-shadow:0 0 0 1px var(--cyan),0 0 6px rgba(0,212,232,.3)}to{box-shadow:0 0 0 1px var(--cyan),0 0 14px rgba(0,212,232,.6)}}
+@keyframes pulse-fifo{from{box-shadow:0 0 0 1px var(--amber),0 0 6px rgba(255,176,32,.4)}to{box-shadow:0 0 0 1px var(--amber),0 0 14px rgba(255,176,32,.7)}}
+
+.rack-fill{position:absolute;bottom:0;left:0;right:0;border-radius:0 0 2px 2px;transition:height .3s}
+.rack-slots{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-evenly;pointer-events:none}
+.rack-slot{height:1px;background:rgba(255,255,255,0.04)}
+.rack-lbl{position:absolute;top:2px;left:0;right:0;font-family:'JetBrains Mono',monospace;font-size:6px;color:rgba(255,255,255,.4);text-align:center;pointer-events:none}
+
+/* zoom */
+.zoom-ctrl{position:absolute;bottom:14px;right:14px;display:flex;gap:3px;z-index:10}
+.zbtn{width:26px;height:26px;border-radius:5px;background:var(--surface);border:1px solid var(--border2);color:var(--text2);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;transition:all .12s}
+.zbtn:hover{background:var(--surface2);color:var(--text)}
+
+/* toast */
+.toast{
+  position:fixed;bottom:20px;right:20px;font-size:12px;font-weight:600;
+  padding:9px 14px;border-radius:7px;z-index:9999;border:1px solid;
+  opacity:0;transform:translateY(6px);transition:all .18s;pointer-events:none;
+}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.ok{background:var(--green-bg);color:var(--green);border-color:var(--green-dim)}
+.toast.err{background:var(--red-bg);color:var(--red);border-color:var(--red-dim)}
+.toast.info{background:var(--blue-bg);color:var(--blue);border-color:var(--blue-dim)}
+
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);flex-shrink:0}
+.sync-dot.online{background:var(--green);box-shadow:0 0 6px var(--green)}
+.sync-dot.offline{background:var(--amber)}
+.sync-dot.error{background:var(--red)}
+/* scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit:scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN ══ -->
+<div class="login-wrap" id="loginWrap">
+  <div class="login-box">
+    <div class="login-logo">WMS<em>.</em>map</div>
+    <div class="login-sub">Warehouse Stock Mapping System</div>
+    <div class="login-field">
+      <div class="login-label">Username</div>
+      <input class="login-input" type="text" id="loginUser" placeholder="admin" autocomplete="off">
+    </div>
+    <div class="login-field">
+      <div class="login-label">Password</div>
+      <input class="login-input" type="password" id="loginPass" placeholder="••••••••">
+    </div>
+    <button class="login-btn" id="loginBtn">Sign In</button>
+    <div class="login-err" id="loginErr"></div>
+    <div class="login-hint">Default: admin / wms@2024</div>
+  </div>
+</div>
+
+<!-- ══ MAIN APP ══ -->
+<div class="app" id="app">
+
+  <header class="header">
+    <div class="logo">WMS<em>.</em>map</div>
+    <div class="hsep"></div>
+    <div class="hstat"><div class="hstat-l">Total Stock</div><div class="hstat-v" id="hStock">0</div></div>
+    <div class="hsep"></div>
+    <div class="hstat"><div class="hstat-l">Bins Used</div><div class="hstat-v" id="hBins">0/25</div></div>
+    <div class="hsep"></div>
+    <div class="hstat"><div class="hstat-l">SKUs</div><div class="hstat-v" id="hSkus">0</div></div>
+    <div class="hsep"></div>
+    <div class="hstat"><div class="hstat-l">Utilization</div><div class="hstat-v" id="hUtil">0%</div></div>
+    <div class="hright">
+      <div class="nav-tabs">
+        <div class="ntab active" data-view="map">🗺 Map</div>
+        <div class="ntab" data-view="search">🔍 SKU Search</div>
+        <div class="ntab" data-view="inventory">📦 Inventory</div>
+        <div class="ntab" data-view="log">📋 Log</div>
+      </div>
+      <div class="hsep"></div>
+      <div style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:var(--text2);background:var(--surface2);border:1px solid var(--border);padding:3px 10px;border-radius:20px;">
+        <span class="sync-dot offline" id="fbDot"></span>
+        <span id="fbLabel">Offline</span>
+      </div>
+      <button class="hbtn accent" id="exportBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+        Export
+      </button>
+      <button class="hbtn" id="logoutBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Logout
+      </button>
+    </div>
+  </header>
+
+  <div class="body">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sb-inner">
+
+        <!-- MAP panel -->
+        <div class="panel active" id="sb-map">
+          <div id="detailEmpty" class="det-empty">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            <div>Click any rack on the<br>map to manage stock</div>
+          </div>
+          <div id="detailContent" style="display:none">
+            <div class="det-bin-name" id="dBinName">—</div>
+            <div class="det-meta" id="dBinMeta">—</div>
+            <div class="s-head">Rows <span style="font-weight:400;color:var(--text3);font-size:8px;margin-left:4px">FIFO order</span></div>
+            <div class="row-list" id="rowList"></div>
+            <button class="add-row-btn" id="addRowBtn" style="margin-top:4px">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add row
+            </button>
+            <div id="rowDetail" style="display:none;margin-top:8px">
+              <div class="s-head">Selected Row</div>
+              <div class="det-card" style="margin-bottom:8px">
+                <div class="det-f"><span class="det-fl">Row</span><span class="det-fv" id="dRowId">—</span></div>
+                <div class="det-f"><span class="det-fl">SKU</span><span class="det-fv" id="dRowSku">—</span></div>
+                <div class="det-f"><span class="det-fl">Qty</span><span class="det-fv" id="dRowQty">—</span></div>
+                <div class="det-f"><span class="det-fl">In Date</span><span class="det-fv" id="dRowDate">—</span></div>
+                <div class="fbar-bg"><div class="fbar" id="dRowBar" style="width:0%"></div></div>
+              </div>
+              <div class="s-head">Putaway</div>
+              <div class="form-group" style="margin-bottom:8px">
+                <div class="fl">SKU</div>
+                <input class="fi" type="text" id="inSku" placeholder="e.g. ITEM-001">
+                <div class="fl" style="margin-top:4px">Quantity</div>
+                <div class="fi-row">
+                  <input class="fi" type="number" min="1" id="inQty" placeholder="0">
+                  <button class="wb put" id="btnPut">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>Putaway
+                  </button>
+                </div>
+              </div>
+              <div class="s-head">Pick (FIFO)</div>
+              <div class="form-group">
+                <div class="fl">Quantity</div>
+                <div class="fi-row">
+                  <input class="fi" type="number" min="1" id="pickQty" placeholder="0">
+                  <button class="wb pick" id="btnPick">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>Pick
+                  </button>
+                  <button class="wb del" id="btnDel" title="Delete row">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEARCH panel -->
+        <div class="panel" id="sb-search">
+          <div class="search-box">
+            <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="search-input" type="text" id="skuSearch" placeholder="Search SKU...">
+          </div>
+          <div id="searchResults" class="search-results">
+            <div style="font-size:11px;color:var(--text3);text-align:center;padding:16px">Type SKU to search across all bins</div>
+          </div>
+        </div>
+
+        <!-- INVENTORY panel -->
+        <div class="panel" id="sb-inventory">
+          <div class="s-head">Per SKU Summary</div>
+          <div class="sku-table-wrap">
+            <table class="sku-table">
+              <thead><tr><th>SKU</th><th>Total Qty</th><th>Locations</th></tr></thead>
+              <tbody id="skuTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- LOG panel -->
+        <div class="panel" id="sb-log">
+          <div class="s-head">Transaction Log</div>
+          <div id="logList" style="display:flex;flex-direction:column;gap:4px">
+            <div style="font-size:11px;color:var(--text3);text-align:center;padding:16px">No actions yet</div>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- Map / content area -->
+    <div class="map-area" id="mapArea">
+      <div class="map-canvas" id="mapCanvas"></div>
+      <div class="zoom-ctrl">
+        <button class="zbtn" id="zIn">+</button>
+        <button class="zbtn" id="zOut">−</button>
+        <button class="zbtn" id="zReset" style="width:36px;font-size:9px;font-weight:700">100%</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase SDK v8 -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<!-- SheetJS -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+/* ══════ CONFIG ══════ */
+const MAIN_BINS=['A','B','C','D','E'];
+const SUB_COUNT=5;
+const CAP=100;
+const AISLES_AFTER=['B','C']; // Aisle between B-C and C-D (matches your layout)
+const LS_KEY='wms2_data';
+const USERS={admin:'wms@2024',manager:'mgr@2024'};
+
+/* ══════ FIREBASE CONFIG ══════ */
+const FIREBASE_CONFIG = {
+  apiKey            : "AIzaSyAKCSK4isch_jds-wBaxt5BApNo3ZWPLus",
+  authDomain        : "warehouse-wms-f0fbe.firebaseapp.com",
+  projectId         : "warehouse-wms-f0fbe",
+  storageBucket     : "warehouse-wms-f0fbe.firebasestorage.app",
+  messagingSenderId : "446546235100",
+  appId             : "1:446546235100:web:6733d5e17cbd20bed8ae19"
+};
+
+let _db = null;
+let _unsubscribe = null;
+
+function _syncDot(state, label) {
+  const dot = document.getElementById('fbDot');
+  const lbl = document.getElementById('fbLabel');
+  if (dot) dot.className = 'sync-dot ' + (state || '');
+  if (lbl) lbl.textContent = label || '';
+}
+
+function initFirebase(onReady) {
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    _db = firebase.firestore();
+    _syncDot('', 'Connecting...');
+
+    // Real-time listener — fires on every change from any device
+    _unsubscribe = _db.collection('warehouse').doc('main').onSnapshot(
+      snap => {
+        if (snap.exists) {
+          const d = snap.data();
+          bins       = d.bins        || {};
+          rowCtr     = d.rowCtr      || {};
+          txLog      = d.txLog       || [];
+          seqCounter = d.seqCounter  || 0;
+          totalPut   = d.totalPut    || 0;
+          totalPick  = d.totalPick   || 0;
+          // ensure all bin keys exist
+          MAIN_BINS.forEach(mb => subKeys(mb).forEach(k => {
+            if (!bins[k])   bins[k]   = [];
+            if (!rowCtr[k]) rowCtr[k] = bins[k].length || 5;
+          }));
+        } else {
+          // First time — push fresh state
+          _db.collection('warehouse').doc('main').set(getSnapshot());
+        }
+        _syncDot('online', 'Cloud synced ✓');
+        if (onReady) { onReady(); onReady = null; }
+        else { renderMap(); renderDetail(); renderInventory(); renderLog(); }
+      },
+      err => {
+        console.error('Firebase error:', err);
+        _syncDot('error', 'Sync error!');
+        toast('⚠️ Firebase error: ' + err.message, 'err');
+        // fallback to localStorage
+        if (!loadLS()) freshInit();
+        if (onReady) { onReady(); onReady = null; }
+      }
+    );
+  } catch (e) {
+    console.error('Firebase init failed:', e);
+    _syncDot('error', 'Offline');
+    toast('Firebase failed — offline mode', 'err');
+    if (!loadLS()) freshInit();
+    if (onReady) { onReady(); onReady = null; }
+  }
+}
+
+async function saveToFirebase() {
+  if (!_db) { saveToFirebase(); return; }
+  try {
+    await _db.collection('warehouse').doc('main').set(getSnapshot());
+    _syncDot('online', 'Cloud synced ✓');
+  } catch (e) {
+    console.error('Save failed:', e);
+    _syncDot('error', 'Save failed!');
+    saveToFirebase(); // fallback
+    toast('⚠️ Cloud save failed — saved locally', 'err');
+  }
+}
+
+function getSnapshot() {
+  return { bins, rowCtr, txLog, seqCounter, totalPut, totalPick };
+}
+
+/* ══════ STATE ══════ */
+let bins={};       // {binKey:[{id,sku,qty,inDate,seq},...]}
+let rowCtr={};
+let txLog=[];
+let seqCounter=0;
+let totalPut=0,totalPick=0;
+let selBin=null,selRow=null;
+let zoom=1;
+let searchHL=[];   // bins highlighted by search
+let fifoHL=null;   // single bin highlighted as FIFO first
+let currentUser=null;
+
+function subKeys(mb){return Array.from({length:SUB_COUNT},(_,i)=>mb+(i+1));}
+
+function freshInit(){
+  bins={};rowCtr={};txLog=[];seqCounter=0;totalPut=0;totalPick=0;
+  MAIN_BINS.forEach(mb=>subKeys(mb).forEach(k=>{
+    rowCtr[k]=5; bins[k]=[];
+    for(let r=1;r<=5;r++) bins[k].push({id:r,sku:'',qty:0,inDate:'',seq:0});
+  }));
+}
+function saveLS(){
+  try{localStorage.setItem(LS_KEY,JSON.stringify({bins,rowCtr,txLog,seqCounter,totalPut,totalPick}));}catch(e){}
+}
+function loadLS(){
+  try{
+    const d=JSON.parse(localStorage.getItem(LS_KEY)||'null');
+    if(!d)return false;
+    bins=d.bins||{};rowCtr=d.rowCtr||{};txLog=d.txLog||[];
+    seqCounter=d.seqCounter||0;totalPut=d.totalPut||0;totalPick=d.totalPick||0;
+    MAIN_BINS.forEach(mb=>subKeys(mb).forEach(k=>{
+      if(!bins[k])bins[k]=[];
+      if(!rowCtr[k])rowCtr[k]=bins[k].length||5;
+    }));
+    return true;
+  }catch(e){return false;}
+}
+
+/* ══════ COLOURS ══════ */
+function pctOf(k){
+  const rows=bins[k]||[];
+  const q=rows.reduce((s,r)=>s+r.qty,0);
+  return q/((rows.length*CAP)||1);
+}
+function fillClr(p){
+  if(p===0)return null;
+  if(p<0.3)return'#6d28d9';
+  if(p<0.7)return'#2d7be0';
+  return'#00e87a';
+}
+
+/* ══════ HEADER ══════ */
+function updateHeader(){
+  let totalQ=0,occ=0,totalC=0,skus=new Set();
+  MAIN_BINS.forEach(mb=>subKeys(mb).forEach(k=>{
+    const rows=bins[k]||[];
+    const q=rows.reduce((s,r)=>s+r.qty,0);
+    totalQ+=q; totalC+=rows.length*CAP;
+    if(q>0)occ++;
+    rows.forEach(r=>{if(r.sku)skus.add(r.sku);});
+  }));
+  document.getElementById('hStock').textContent=totalQ;
+  document.getElementById('hBins').textContent=occ+'/25';
+  document.getElementById('hSkus').textContent=skus.size;
+  document.getElementById('hUtil').textContent=totalC>0?Math.round(totalQ/totalC*100)+'%':'0%';
+}
+
+/* ══════ TOAST ══════ */
+function toast(msg,type='ok'){
+  const el=document.getElementById('toast');
+  el.textContent=msg;el.className='toast '+type+' show';
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2600);
+}
+
+/* ══════ LOG ══════ */
+function addTx(type,bin,row,sku,qty){
+  const now=new Date();
+  const time=now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const date=now.toLocaleDateString('en-IN');
+  txLog.unshift({type,bin,row,sku,qty,time,date,user:currentUser});
+  if(txLog.length>500)txLog.pop();
+  renderLog();
+}
+function renderLog(){
+  const el=document.getElementById('logList');
+  if(!txLog.length){el.innerHTML='<div style="font-size:11px;color:var(--text3);text-align:center;padding:16px">No actions yet</div>';return;}
+  el.innerHTML=txLog.slice(0,60).map(t=>`
+    <div class="log-item ${t.type.toLowerCase()}">
+      <div class="log-t">${t.date} ${t.time} · ${t.bin}/R${t.row} · ${t.user}</div>
+      <div class="log-m"><strong>${t.type}</strong> ${t.qty} × ${t.sku}</div>
+    </div>`).join('');
+}
+
+/* ══════ FIFO SORT ══════ */
+// For a given SKU, return all locations sorted by inDate+seq (oldest first = pick first)
+function fifoLocations(sku){
+  const locs=[];
+  MAIN_BINS.forEach(mb=>subKeys(mb).forEach(k=>{
+    (bins[k]||[]).forEach((row,idx)=>{
+      if(row.sku===sku&&row.qty>0){
+        locs.push({bin:k,rowIdx:idx,row,seq:row.seq||0,inDate:row.inDate||''});
+      }
+    });
+  }));
+  // sort: oldest seq first (FIFO)
+  locs.sort((a,b)=>a.seq-b.seq);
+  return locs;
+}
+
+/* ══════ SKU SEARCH ══════ */
+function buildSkuMap(){
+  const map={};
+  MAIN_BINS.forEach(mb=>subKeys(mb).forEach(k=>{
+    (bins[k]||[]).forEach((row,idx)=>{
+      if(!row.sku||row.qty<=0)return;
+      if(!map[row.sku])map[row.sku]={total:0,locs:[]};
+      map[row.sku].total+=row.qty;
+      map[row.sku].locs.push({bin:k,rowIdx:idx,qty:row.qty,seq:row.seq||0,inDate:row.inDate||''});
+    });
+  }));
+  // sort each SKU's locs by FIFO
+  Object.values(map).forEach(v=>v.locs.sort((a,b)=>a.seq-b.seq));
+  return map;
+}
+
+function renderSearch(query){
+  const map=buildSkuMap();
+  const res=document.getElementById('searchResults');
+  searchHL=[];fifoHL=null;
+  const racks=document.querySelectorAll('.rack');
+  racks.forEach(r=>{r.classList.remove('hl-search','hl-fifo');});
+
+  if(!query){
+    res.innerHTML='<div style="font-size:11px;color:var(--text3);text-align:center;padding:16px">Type SKU to search across all bins</div>';
+    return;
+  }
+  const q=query.toUpperCase();
+  const matches=Object.entries(map).filter(([sku])=>sku.includes(q));
+  if(!matches.length){
+    res.innerHTML='<div style="font-size:11px;color:var(--text3);text-align:center;padding:16px">No stock found for "'+query+'"</div>';
+    return;
+  }
+
+  // highlight bins on map
+  matches.forEach(([sku,data])=>{
+    data.locs.forEach((loc,li)=>{
+      const el=document.querySelector(`.rack[data-bin="${loc.bin}"]`);
+      if(el){
+        if(li===0){el.classList.add('hl-fifo');fifoHL=loc.bin;}
+        else el.classList.add('hl-search');
+        searchHL.push(loc.bin);
+      }
+    });
+  });
+
+  res.innerHTML=matches.map(([sku,data])=>{
+    const pills=data.locs.map((loc,li)=>`
+      <span class="loc-pill${li===0?' fifo-first':''}" data-bin="${loc.bin}">
+        ${loc.bin}/R${bins[loc.bin][loc.rowIdx].id}
+        ${li===0?'<span class="fifo-badge">FIFO 1st</span>':''}
+        <span style="color:var(--text3);margin-left:2px">${loc.qty}u</span>
+      </span>`).join('');
+    return`<div class="sku-result-card">
+      <div class="sku-rc-top">
+        <span class="sku-rc-name">${sku}</span>
+        <span class="sku-rc-total">${data.total} units</span>
+      </div>
+      <div class="sku-rc-locs">${pills}</div>
+    </div>`;
+  }).join('');
+
+  // Click on loc pill → select that bin
+  res.querySelectorAll('.loc-pill').forEach(p=>{
+    p.addEventListener('click',e=>{
+      e.stopPropagation();
+      const b=p.dataset.bin;
+      switchView('map');
+      selectBin(b);
+    });
+  });
+}
+
+function renderInventory(){
+  const map=buildSkuMap();
+  const body=document.getElementById('skuTableBody');
+  const entries=Object.entries(map).sort((a,b)=>b[1].total-a[1].total);
+  if(!entries.length){body.innerHTML='<tr><td colspan="3" style="text-align:center;color:var(--text3);padding:12px">No stock</td></tr>';return;}
+  body.innerHTML=entries.map(([sku,data])=>`
+    <tr>
+      <td>${sku}</td>
+      <td style="color:var(--green)">${data.total}</td>
+      <td style="color:var(--text2)">${data.locs.map(l=>l.bin).join(', ')}</td>
+    </tr>`).join('');
+}
+
+/* ══════ MAP RENDER ══════ */
+function makeRack(k){
+  const p=pctOf(k);
+  const rack=document.createElement('div');
+  rack.className='rack';
+  if(selBin===k) rack.classList.add('sel');
+  if(fifoHL===k) rack.classList.add('hl-fifo');
+  else if(searchHL.includes(k)&&!rack.classList.contains('sel')) rack.classList.add('hl-search');
+  rack.dataset.bin=k;
+  // slot lines
+  const slots=document.createElement('div');
+  slots.className='rack-slots';
+  for(let s=0;s<5;s++){const l=document.createElement('div');l.className='rack-slot';slots.appendChild(l);}
+  rack.appendChild(slots);
+  // fill bar
+  if(p>0){
+    const fill=document.createElement('div');
+    fill.className='rack-fill';
+    fill.style.height=Math.round(p*100)+'%';
+    fill.style.background=fillClr(p);
+    fill.style.opacity='.85';
+    rack.appendChild(fill);
+  }
+  // bin label
+  const lb=document.createElement('div');
+  lb.className='rack-lbl';lb.textContent=k;
+  rack.appendChild(lb);
+  rack.title=k+' · '+(bins[k]||[]).reduce((s,r)=>s+r.qty,0)+' units';
+  rack.addEventListener('click',()=>{switchView('map');selectBin(k);});
+  return rack;
+}
+
+function makeAisle(label){
+  const a=document.createElement('div');
+  a.className='aisle-strip';
+  a.innerHTML=`
+    <div class="aisle-line"></div>
+    <div class="aisle-lbl">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      ${label}
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transform:scaleX(-1)"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </div>
+    <div class="aisle-line"></div>`;
+  return a;
+}
+
+function renderMap(){
+  const canvas=document.getElementById('mapCanvas');
+  canvas.innerHTML='';
+
+  /* ── Map header ── */
+  const title=document.createElement('div');
+  title.className='map-title';
+  title.innerHTML='Warehouse Floor &nbsp;·&nbsp; A1 – E5 &nbsp;<span style="font-weight:400;color:var(--text3)">25 bins</span>';
+  canvas.appendChild(title);
+
+  /* ── Rows A & B (top block) ── */
+  ['A','B'].forEach(mb=>{
+    const row=document.createElement('div');
+    row.className='rack-row';
+    // Row label box
+    const lbl=document.createElement('div');
+    lbl.className='rack-row-lbl';
+    lbl.textContent=mb;
+    row.appendChild(lbl);
+    // gap between label and first bin
+    const g0=document.createElement('div');g0.style.width='6px';row.appendChild(g0);
+    subKeys(mb).forEach((k,i)=>{
+      row.appendChild(makeRack(k));
+      if(i<SUB_COUNT-1){const sp=document.createElement('div');sp.style.width='3px';row.appendChild(sp);}
+    });
+    canvas.appendChild(row);
+    const gap=document.createElement('div');gap.style.height='5px';canvas.appendChild(gap);
+  });
+
+  /* ── Aisle 1 (between B and C) ── */
+  canvas.appendChild(makeAisle('Aisle 1 — Forklift Lane'));
+
+  /* ── Row C (middle) ── */
+  ['C'].forEach(mb=>{
+    const row=document.createElement('div');
+    row.className='rack-row';
+    const lbl=document.createElement('div');
+    lbl.className='rack-row-lbl';
+    lbl.textContent=mb;
+    row.appendChild(lbl);
+    const g0=document.createElement('div');g0.style.width='6px';row.appendChild(g0);
+    subKeys(mb).forEach((k,i)=>{
+      row.appendChild(makeRack(k));
+      if(i<SUB_COUNT-1){const sp=document.createElement('div');sp.style.width='3px';row.appendChild(sp);}
+    });
+    canvas.appendChild(row);
+    const gap=document.createElement('div');gap.style.height='5px';canvas.appendChild(gap);
+  });
+
+  /* ── Aisle 2 (between C and D) ── */
+  canvas.appendChild(makeAisle('Aisle 2 — Forklift Lane'));
+
+  /* ── Rows D & E (bottom block) ── */
+  ['D','E'].forEach(mb=>{
+    const row=document.createElement('div');
+    row.className='rack-row';
+    const lbl=document.createElement('div');
+    lbl.className='rack-row-lbl';
+    lbl.textContent=mb;
+    row.appendChild(lbl);
+    const g0=document.createElement('div');g0.style.width='6px';row.appendChild(g0);
+    subKeys(mb).forEach((k,i)=>{
+      row.appendChild(makeRack(k));
+      if(i<SUB_COUNT-1){const sp=document.createElement('div');sp.style.width='3px';row.appendChild(sp);}
+    });
+    canvas.appendChild(row);
+    const gap=document.createElement('div');gap.style.height='5px';canvas.appendChild(gap);
+  });
+
+  /* ── Loading Docks (front area) ── */
+  const dockWrap=document.createElement('div');
+  dockWrap.style.cssText='margin-top:18px;border-top:2px dashed var(--border2);padding-top:12px;';
+  const dockTitle=document.createElement('div');
+  dockTitle.style.cssText='font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;display:flex;align-items:center;gap:8px;';
+  dockTitle.innerHTML='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg> FRONT — Loading / Unloading Docks';
+  dockWrap.appendChild(dockTitle);
+  const dockRow=document.createElement('div');
+  dockRow.style.cssText='display:flex;gap:8px;';
+  for(let d=1;d<=4;d++){
+    const dock=document.createElement('div');
+    dock.style.cssText=`
+      width:68px;height:38px;border-radius:5px;
+      border:1px solid var(--border2);
+      background:var(--surface2);
+      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    `;
+    dock.innerHTML=`
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="1.5"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+      <span style="font-size:9px;font-weight:700;color:var(--amber);font-family:'JetBrains Mono',monospace;letter-spacing:.05em">Dock ${d}</span>`;
+    dockRow.appendChild(dock);
+  }
+  dockWrap.appendChild(dockRow);
+  canvas.appendChild(dockWrap);
+
+  updateHeader();
+}
+
+/* ══════ SELECT BIN ══════ */
+function selectBin(k){
+  selBin=k;selRow=null;
+  renderMap();renderDetail();
+}
+
+/* ══════ DETAIL ══════ */
+function renderDetail(){
+  const empty=document.getElementById('detailEmpty');
+  const content=document.getElementById('detailContent');
+  if(!selBin){empty.style.display='flex';content.style.display='none';return;}
+  empty.style.display='none';content.style.display='block';
+
+  const rows=bins[selBin]||[];
+  const tq=rows.reduce((s,r)=>s+r.qty,0);
+  document.getElementById('dBinName').textContent='Bin '+selBin;
+  document.getElementById('dBinMeta').textContent=rows.length+' rows · '+tq+'/'+(rows.length*CAP)+' units';
+
+  // sort rows by FIFO seq for display
+  const sorted=[...rows.entries()].sort((a,b)=>(a[1].seq||0)-(b[1].seq||0));
+  const list=document.getElementById('rowList');
+  list.innerHTML=sorted.map(([origIdx,row],fi)=>{
+    const p=Math.round(row.qty/CAP*100);
+    const c=row.qty===0?'var(--text3)':fillClr(row.qty/CAP);
+    const isFifo=fi===0&&row.qty>0&&row.sku;
+    return`<div class="rli${selRow===origIdx?' sel':''}" data-idx="${origIdx}">
+      <span class="rli-num">R${row.id}</span>
+      <span class="rli-sku">${row.sku||'<span style="color:var(--text3)">empty</span>'}</span>
+      ${isFifo?'<span class="rli-fifo">FIFO</span>':''}
+      <span class="rli-qty" style="color:${c}">${row.qty}/${CAP}</span>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.rli').forEach(el=>{
+    el.addEventListener('click',()=>{selRow=parseInt(el.dataset.idx);renderDetail();});
+  });
+
+  const rd=document.getElementById('rowDetail');
+  if(selRow===null||!rows[selRow]){rd.style.display='none';return;}
+  rd.style.display='block';
+  const row=rows[selRow];
+  const pct=Math.round(row.qty/CAP*100);
+  document.getElementById('dRowId').textContent='Row '+row.id;
+  document.getElementById('dRowSku').textContent=row.sku||'—';
+  document.getElementById('dRowQty').textContent=row.qty+'/'+CAP+' ('+pct+'%)';
+  document.getElementById('dRowDate').textContent=row.inDate||'—';
+  document.getElementById('dRowBar').style.width=pct+'%';
+  document.getElementById('dRowBar').style.background=fillClr(row.qty/CAP)||'var(--border2)';
+  if(row.sku) document.getElementById('inSku').value=row.sku;
+}
+
+/* ══════ ACTIONS ══════ */
+document.getElementById('btnPut').addEventListener('click',()=>{
+  if(selBin===null||selRow===null){toast('Select a bin row first','err');return;}
+  const sku=(document.getElementById('inSku').value||'').trim().toUpperCase();
+  const qty=parseInt(document.getElementById('inQty').value)||0;
+  const row=bins[selBin][selRow];
+  if(!sku){toast('Enter SKU','err');return;}
+  if(qty<=0){toast('Enter quantity','err');return;}
+  if(row.qty+qty>CAP){toast('Exceeds cap '+CAP,'err');return;}
+  if(row.sku&&row.sku!==sku){toast('SKU mismatch: '+row.sku,'err');return;}
+  if(!row.sku){
+    seqCounter++;
+    row.seq=seqCounter;
+    row.inDate=new Date().toLocaleDateString('en-IN');
+  }
+  row.sku=sku;row.qty+=qty;totalPut+=qty;
+  document.getElementById('inQty').value='';
+  addTx('PUTAWAY',selBin,row.id,sku,qty);
+  saveToFirebase();renderMap();renderDetail();renderInventory();
+  toast('Putaway '+qty+' × '+sku+' → '+selBin+'/R'+row.id);
+});
+
+document.getElementById('btnPick').addEventListener('click',()=>{
+  if(selBin===null||selRow===null){toast('Select a bin row first','err');return;}
+  const qty=parseInt(document.getElementById('pickQty').value)||0;
+  const row=bins[selBin][selRow];
+  if(qty<=0){toast('Enter quantity','err');return;}
+  if(row.qty===0){toast('Row is empty','err');return;}
+  if(qty>row.qty){toast('Only '+row.qty+' available','err');return;}
+
+  // FIFO check: warn if not picking oldest
+  const fifos=fifoLocations(row.sku);
+  if(fifos.length>0&&fifos[0].seq!==row.seq){
+    const fb=fifos[0].bin;
+    if(!confirm('⚠️ FIFO Alert!\n\nOldest stock for '+row.sku+' is in Bin '+fb+'.\nPick from there first?\n\nOK = Pick from '+fb+' (FIFO)\nCancel = Pick here anyway')){
+      // pick anyway
+    } else {
+      // switch to FIFO bin
+      selBin=fb; selRow=fifos[0].rowIdx;
+      renderDetail();
+      toast('Switched to FIFO bin '+fb,'info');
+      return;
+    }
+  }
+
+  const prevSku=row.sku;
+  row.qty-=qty;totalPick+=qty;
+  if(row.qty===0){row.sku='';row.inDate='';row.seq=0;}
+  document.getElementById('pickQty').value='';
+  addTx('PICK',selBin,row.id,prevSku,qty);
+  saveToFirebase();renderMap();renderDetail();renderInventory();
+  toast('Picked '+qty+' × '+prevSku+' ← '+selBin+'/R'+row.id);
+});
+
+document.getElementById('btnDel').addEventListener('click',()=>{
+  if(selBin===null||selRow===null)return;
+  if(bins[selBin][selRow].qty>0){toast('Clear stock first','err');return;}
+  bins[selBin].splice(selRow,1);selRow=null;
+  saveToFirebase();renderMap();renderDetail();
+  toast('Row deleted');
+});
+
+document.getElementById('addRowBtn').addEventListener('click',()=>{
+  if(!selBin)return;
+  rowCtr[selBin]=(rowCtr[selBin]||0)+1;
+  bins[selBin].push({id:rowCtr[selBin],sku:'',qty:0,inDate:'',seq:0});
+  saveToFirebase();renderMap();renderDetail();
+  toast('Row '+rowCtr[selBin]+' added to '+selBin);
+});
+
+/* ══════ SEARCH ══════ */
+document.getElementById('skuSearch').addEventListener('input',function(){
+  renderSearch(this.value.trim());
+});
+
+/* ══════ VIEW SWITCH ══════ */
+function switchView(v){
+  document.querySelectorAll('.ntab').forEach(t=>t.classList.toggle('active',t.dataset.view===v));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('sb-'+v).classList.add('active');
+  if(v==='inventory')renderInventory();
+  if(v==='log')renderLog();
+}
+document.querySelectorAll('.ntab').forEach(t=>t.addEventListener('click',()=>switchView(t.dataset.view)));
+
+/* ══════ ZOOM ══════ */
+document.getElementById('zIn').addEventListener('click',()=>{zoom=Math.min(2,zoom+.15);applyZoom();});
+document.getElementById('zOut').addEventListener('click',()=>{zoom=Math.max(.3,zoom-.15);applyZoom();});
+document.getElementById('zReset').addEventListener('click',()=>{zoom=1;applyZoom();});
+function applyZoom(){
+  document.getElementById('mapCanvas').style.transform='scale('+zoom.toFixed(2)+')';
+  document.getElementById('zReset').textContent=Math.round(zoom*100)+'%';
+}
+
+/* ══════ EXPORT ══════ */
+document.getElementById('exportBtn').addEventListener('click',()=>{
+  if(typeof XLSX==='undefined'){toast('Excel not loaded','err');return;}
+  const wb=XLSX.utils.book_new();
+  const date=new Date().toISOString().slice(0,10);
+
+  const r1=[['Bin','Row','SKU','Qty','Capacity','Fill%','In Date','FIFO Seq','Status']];
+  MAIN_BINS.forEach(mb=>subKeys(mb).forEach(k=>{
+    (bins[k]||[]).forEach(row=>{
+      const p=Math.round(row.qty/CAP*100);
+      r1.push([k,'R'+row.id,row.sku||'—',row.qty,CAP,p,row.inDate||'—',row.seq||0,
+        row.qty===0?'Empty':p>=70?'Full':p>=30?'Medium':'Low']);
+    });
+  }));
+  const ws1=XLSX.utils.aoa_to_sheet(r1);
+  ws1['!cols']=[8,6,16,6,10,6,12,8,10].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,ws1,'Stock Map');
+
+  const map=buildSkuMap();
+  const r2=[['SKU','Total Qty','Locations','FIFO First Bin']];
+  Object.entries(map).sort((a,b)=>b[1].total-a[1].total).forEach(([sku,d])=>{
+    r2.push([sku,d.total,d.locs.map(l=>l.bin).join(', '),d.locs[0]?.bin||'—']);
+  });
+  const ws2=XLSX.utils.aoa_to_sheet(r2);
+  ws2['!cols']=[16,10,24,14].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,ws2,'SKU Summary');
+
+  const r3=[['#','Date','Time','Type','Bin','Row','SKU','Qty','User']];
+  txLog.forEach((t,i)=>r3.push([i+1,t.date,t.time,t.type,t.bin,'R'+t.row,t.sku,t.qty,t.user]));
+  if(!txLog.length)r3.push(['—','—','—','—','—','—','—','—','—']);
+  const ws3=XLSX.utils.aoa_to_sheet(r3);
+  ws3['!cols']=[6,12,12,10,8,6,16,8,10].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,ws3,'Transaction Log');
+
+  XLSX.writeFile(wb,'wms_export_'+date+'.xlsx');
+  toast('Exported to wms_export_'+date+'.xlsx');
+});
+
+/* ══════ CLEAR ══════ */
+document.getElementById('logoutBtn').addEventListener('click',()=>{
+  if(confirm('Logout?')){
+    if(_unsubscribe) _unsubscribe(); // stop Firebase listener
+    _db=null; _unsubscribe=null;
+    currentUser=null;
+    document.getElementById('app').style.display='none';
+    document.getElementById('loginWrap').style.display='flex';
+    document.getElementById('loginUser').value='';
+    document.getElementById('loginPass').value='';
+  }
+});
+
+/* ══════ LOGIN ══════ */
+function doLogin(){
+  const u=document.getElementById('loginUser').value.trim();
+  const p=document.getElementById('loginPass').value;
+  const err=document.getElementById('loginErr');
+  if(!u||!p){err.textContent='Enter username and password';return;}
+  if(USERS[u]&&USERS[u]===p){
+    currentUser=u;
+    document.getElementById('loginWrap').style.display='none';
+    document.getElementById('app').style.display='flex';
+    err.textContent='';
+    _syncDot('','Connecting...');
+    initFirebase(()=>{
+      renderMap();renderDetail();renderLog();renderInventory();
+      toast('Welcome, '+u+'! ☁️ Cloud connected','ok');
+    });
+  } else {
+    err.textContent='Invalid username or password';
+  }
+}
+document.getElementById('loginBtn').addEventListener('click',doLogin);
+document.getElementById('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+document.getElementById('loginUser').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('loginPass').focus();});
+</script>
+</body>
+</html>
